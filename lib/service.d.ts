@@ -26,6 +26,8 @@
  *    off: a follow-up's (a worker's report, an agent or team message, or a host
  *    note) through the outbox like a reply, a reminder's once without it; a turn
  *    with no text sends nothing;
+ *    a turn that ended in an error says so on the chat, with the error's own
+ *    words, when it answered a chat message or was routed there;
  *    a turn whose whole text is the configured `silentReply` sends nothing in
  *    any of these cases, not even the no-reply notice;
  * 5. `send` reaches the account at any time, through the outbox; a turn running

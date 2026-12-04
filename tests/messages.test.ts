@@ -126,6 +126,45 @@ describe('messages from the chat account', () => {
     expect(server.sent()).toEqual([expect.stringMatching(/没有得到回复/u)])
   })
 
+  it('says why a turn failed, after whatever it had said', async () => {
+    const failed = (message: string) => ({ type: 'turn/end', data: { turn: 1, reason: { kind: 'error', error: { code: 'AGY_ERROR', message } } } })
+    server.push(textFrom(OWNER, 'hi'))
+    await until(() => host.prompts.length === 1, 3000, 'prompt')
+    service.observe('s1', { type: 'turn/start', data: { turn: 1 } })
+    service.observe('s1', { type: 'user/message', data: { ...fromPrompt(host.prompts[0]!.requestId) } })
+    service.observe('s1', failed('All accounts are unavailable (1 quota-exhausted)'))
+    await until(() => server.sent().length === 1, 3000, 'the error')
+    expect(server.sent()).toEqual(['（这次出错了，没能回复完。原因：All accounts are unavailable (1 quota-exhausted)）'])
+
+    server.push(textFrom(OWNER, 'again'))
+    await until(() => host.prompts.length === 2, 3000, 'second prompt')
+    service.observe('s1', { type: 'turn/start', data: { turn: 2 } })
+    service.observe('s1', { type: 'user/message', data: { ...fromPrompt(host.prompts[1]!.requestId) } })
+    service.observe('s1', { type: 'assistant/message', data: { message: { role: 'assistant', content: [{ type: 'text', text: '我看看。' }] } } })
+    service.observe('s1', failed('x'.repeat(400)))
+    await until(() => server.sent().length === 3, 3000, 'the words and the error')
+    expect(server.sent().slice(1)).toEqual(['我看看。', `（这次出错了，没能回复完。原因：${'x'.repeat(300)}…）`])
+  })
+
+  it('says why a routed turn failed, and nothing for one the chat is not waiting for or that was kept off it', async () => {
+    const run = (route?: { chat: boolean }): void => {
+      service.observe('s1', { type: 'turn/start', data: { turn: 1 } })
+      service.observe('s1', { type: 'user/message', data: { source: { kind: 'host-note' } } })
+      if (route !== undefined) service.route('mom', route)
+      service.observe('s1', { type: 'turn/end', data: { turn: 1, reason: { kind: 'error', error: { code: 'SERVER', message: 'boom' } } } })
+    }
+    server.push(textFrom(OWNER, 'hi'))
+    await until(() => host.prompts.length === 1, 3000, 'prompt')
+    runTurn(service, 's1', [fromPrompt(host.prompts[0]!.requestId)], '好的')
+    await until(() => server.sent().length === 1, 3000, 'the reply')
+    run()
+    run({ chat: false })
+    run({ chat: true })
+    await until(() => server.sent().length === 2, 3000, 'the error')
+    await sleep(40)
+    expect(server.sent()).toEqual(['好的', '（这次出错了，没能回复完。原因：boom）'])
+  })
+
   it('tells the person when the prompt is refused', async () => {
     host.control.failPrompt = true
     server.push(textFrom(OWNER, 'hi'))

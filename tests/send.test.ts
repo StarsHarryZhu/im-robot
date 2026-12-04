@@ -353,6 +353,22 @@ describe('a reply that is the silent marker', () => {
     expect(server.sent()).toEqual(['在的，[silent] 是我的内部标记'])
   })
 
+  it('still sends the answer a turn had given before a worker\'s message made it end silent', async () => {
+    ;({ service } = makeService(server, host, { autoPush: false, silentReply: '[silent]' }))
+    await loginAndBind(service, server, 'mom', 's1')
+    server.push(textFrom(OWNER, '帮我整理一下'))
+    await until(() => host.prompts.length === 1, 3000, 'prompt')
+    const says = (text: string) => { service.observe('s1', { type: 'assistant/message', data: { message: { role: 'assistant', content: [{ type: 'text', text }] } } }) }
+    service.observe('s1', { type: 'turn/start', data: { turn: 1 } })
+    service.observe('s1', { type: 'user/message', data: { source: fromPrompt(host.prompts[0]!.requestId).source } })
+    says('好的，我去整理')
+    service.observe('s1', { type: 'user/message', data: { source: { kind: 'agent-message' } } })
+    says('[silent]')
+    service.observe('s1', { type: 'turn/end', data: { turn: 1 } })
+    await until(() => server.sent().length === 1, 3000, 'the answer')
+    expect(server.sent()).toEqual(['好的，我去整理'])
+  })
+
   it('pushes nothing for it when autoPush is on either', async () => {
     ;({ service } = makeService(server, host, { silentReply: '[silent]' }))
     await loginAndBind(service, server, 'mom', 's1')

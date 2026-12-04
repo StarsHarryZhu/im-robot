@@ -26,6 +26,8 @@
  *    off: a follow-up's (a worker's report, an agent or team message, or a host
  *    note) through the outbox like a reply, a reminder's once without it; a turn
  *    with no text sends nothing;
+ *    a turn that ended in an error says so on the chat, with the error's own
+ *    words, when it answered a chat message or was routed there;
  *    a turn whose whole text is the configured `silentReply` sends nothing in
  *    any of these cases, not even the no-reply notice;
  * 5. `send` reaches the account at any time, through the outbox; a turn running
@@ -125,6 +127,11 @@ const NOTICE = {
   notBound: '这个微信账号还没有绑定会话。',
   switchedOff: '这个微信连接已经关闭。',
 } as const
+
+/** The longest error the chat is told. */
+const ERROR_CHARS = 300
+/** What the chat is told when a turn ended in an error: what it was, so that the failure is not just silence. */
+const turnFailed = (why: string): string => `（这次出错了，没能回复完。原因：${why.length > ERROR_CHARS ? `${why.slice(0, ERROR_CHARS)}…` : why}）`
 
 /** The reply to a command that succeeded without text. */
 const commandDone = (name: string): string => `（已执行 /${name}。）`
@@ -228,7 +235,7 @@ interface Runtime {
 export class ImRobot implements ImRobotService {
   private readonly bindings = new Map<string, Runtime>()
   private readonly logins = new Map<string, AbortController>()
-  private readonly turns = new TurnTracker()
+  private readonly turns = new TurnTracker(text => this.isSilent(text))
   private readonly adapters: Map<Channel, ChannelAdapter>
   /** The limit of bindings without their own. */
   private replyMaxChars: number
@@ -828,15 +835,17 @@ export class ImRobot implements ImRobotService {
       if (route?.chat === false) continue
       // The caller answered through `send`, or said nothing on purpose: no text of this turn's own.
       const segments = signal.sent || silent ? [] : this.segmentsOf(runtime, signal.text)
-      const notice = segments.length === 0 && files.length === 0 && !signal.sent && !silent ? [NOTICE.noReply] : []
+      const nothing = segments.length === 0 && files.length === 0 && !signal.sent && !silent
+      const notice = signal.error !== undefined ? [turnFailed(signal.error)] : nothing ? [NOTICE.noReply] : []
       this.enqueueReply(runtime, [...segments, ...notice], route?.notBefore, files)
     }
     if (answered.length > 0 || route?.chat === false) return
     if (route?.chat === true) {
       for (const runtime of this.runtimesOf(signal.sessionId)) {
         if (!this.isOn(runtime)) continue
-        // Routed on purpose: a turn that then wrote nothing sends nothing, not the no-reply notice.
-        this.enqueueReply(runtime, silent ? [] : this.segmentsOf(runtime, signal.text), route.notBefore, files)
+        // Routed on purpose: a turn that then wrote nothing sends nothing, not the no-reply notice. One that failed says so.
+        const failed = signal.error === undefined ? [] : [turnFailed(signal.error)]
+        this.enqueueReply(runtime, [...silent ? [] : this.segmentsOf(runtime, signal.text), ...failed], route.notBefore, files)
       }
       return
     }

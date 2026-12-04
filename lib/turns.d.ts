@@ -34,8 +34,13 @@ export type TurnSignal =
     reminder: boolean;
     /** Whether a worker's report, an agent or team message, or a host note entered this turn. */
     followUp: boolean;
-    /** The turn's final assistant text; empty when it produced none. */
+    /**
+     * The turn's final assistant text; empty when it produced none. When that is the silent
+     * reply, an answer the turn had already given stands instead.
+     */
     text: string;
+    /** Why the turn failed, when it ended in an error: the error's own words. */
+    error?: string;
     /** Whether the service was asked to send to the chat during this turn. */
     sent: boolean;
     /** Where the caller routed this turn's final text, if it did: see {@link TurnRoute}. */
@@ -54,7 +59,13 @@ export interface TurnRoute {
 }
 /** Follows turns of the sessions it is told about. */
 export declare class TurnTracker {
+    private readonly isSilent;
     private readonly turns;
+    /**
+     * @param isSilent - whether a text says on purpose that there is nothing to say. A message that enters a running
+     *   turn (a worker's, right after the user was answered) may end that turn with it, and the answer must still go out.
+     */
+    constructor(isSilent?: (text: string) => boolean);
     /**
      * Observe one committed event.
      * @param sessionId - the session the event belongs to.

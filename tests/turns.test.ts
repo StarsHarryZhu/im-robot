@@ -36,6 +36,35 @@ describe('the turn tracker', () => {
     expect(tracker.observe('s1', { type: 'turn/end' })).toBeUndefined()
   })
 
+  it('reports the words of the error that ended a turn, and none for another ending', () => {
+    const tracker = new TurnTracker()
+    const end = (reason: unknown) => {
+      tracker.observe('s1', { type: 'turn/start' })
+      return (tracker.observe('s1', { type: 'turn/end', data: { reason } }) as { error?: string }).error
+    }
+    expect(end({ kind: 'error', error: { code: 'SERVER', message: ' boom ' } })).toBe('boom')
+    expect(end({ kind: 'error', error: { code: 'SERVER', message: '' } })).toBe('SERVER')
+    expect(end({ kind: 'error' })).toBeUndefined()
+    expect(end({ kind: 'aborted', error: { message: 'no' } })).toBeUndefined()
+  })
+
+  it('lets an answer stand when the turn then ends on the silent reply, but not words on the way to a tool call', () => {
+    const tracker = new TurnTracker(text => text.trim() === '[silent]')
+    const calling = (text: string) => ({ type: 'assistant/message', data: { message: { content: [{ type: 'text', text }, { type: 'tool-call', name: 'x' }] } } })
+    const turn = (...events: Parameters<TurnTracker['observe']>[1][]) => {
+      tracker.observe('s1', { type: 'turn/start' })
+      for (const event of events) tracker.observe('s1', event)
+      return (tracker.observe('s1', { type: 'turn/end' }) as { text: string }).text
+    }
+    expect(turn(assistant('on it'), assistant('\n[silent]'))).toBe('on it')
+    expect(turn(assistant('on it'), calling('let me allow that'), assistant('[silent]'))).toBe('on it')
+    expect(turn(calling('let me look'), assistant('[silent]'))).toBe('[silent]')
+    expect(turn(assistant('[silent]'))).toBe('[silent]')
+    expect(turn(assistant('on it'), assistant('done'))).toBe('done')
+    // The answer belongs to its turn only.
+    expect(turn(assistant('[silent]'))).toBe('[silent]')
+  })
+
   it('reports foreign input and reminders, and keeps sessions apart', () => {
     const tracker = new TurnTracker()
     tracker.observe('s1', { type: 'turn/start' })

@@ -53,8 +53,13 @@ export type TurnSignal =
     reminder: boolean
     /** Whether a worker's report, an agent or team message, or a host note entered this turn. */
     followUp: boolean
-    /** The turn's final assistant text; empty when it produced none. */
+    /**
+     * The turn's final assistant text; empty when it produced none. When that is the silent
+     * reply, an answer the turn had already given stands instead.
+     */
     text: string
+    /** Why the turn failed, when it ended in an error: the error's own words. */
+    error?: string
     /** Whether the service was asked to send to the chat during this turn. */
     sent: boolean
     /** Where the caller routed this turn's final text, if it did: see {@link TurnRoute}. */
@@ -79,8 +84,25 @@ interface OpenTurn {
   reminder: boolean
   followUp: boolean
   text: string
+  /** The last text that was an answer: not the silent reply, and no words on the way to a tool call. */
+  answer?: string
   sent: boolean
   route?: TurnRoute
+}
+
+/** Whether a message goes on to call a tool, so that its text is not yet an answer. */
+function callsTool(message: unknown): boolean {
+  const content = (message as { content?: unknown } | undefined)?.content
+  return Array.isArray(content) && content.some(block => (block as { type?: unknown } | undefined)?.type === 'tool-call')
+}
+
+/** @returns the words of the error that ended a turn; undefined when no error did, or one without words. */
+function errorOf(data: unknown): string | undefined {
+  const reason = (data as { reason?: { kind?: unknown; error?: { message?: unknown; code?: unknown } } } | undefined)?.reason
+  if (reason?.kind !== 'error') return undefined
+  const { message, code } = reason.error ?? {}
+  const words = [message, code].find(value => typeof value === 'string' && value.trim() !== '')
+  return typeof words === 'string' ? words.trim() : undefined
 }
 
 /** The assistant-visible text of a message's content blocks. */
@@ -98,6 +120,12 @@ function textOf(message: unknown): string {
 /** Follows turns of the sessions it is told about. */
 export class TurnTracker {
   private readonly turns = new Map<string, OpenTurn>()
+
+  /**
+   * @param isSilent - whether a text says on purpose that there is nothing to say. A message that enters a running
+   *   turn (a worker's, right after the user was answered) may end that turn with it, and the answer must still go out.
+   */
+  constructor(private readonly isSilent: (text: string) => boolean = () => false) {}
 
   /**
    * Observe one committed event.
@@ -130,15 +158,21 @@ export class TurnTracker {
         const data = event.data as { message?: unknown; interrupted?: unknown } | undefined
         if (data?.interrupted === true) return undefined
         const text = textOf(data?.message)
-        if (text.trim() !== '') this.open(sessionId).text = text
+        if (text.trim() === '') return undefined
+        const turn = this.open(sessionId)
+        turn.text = text
+        if (!this.isSilent(text) && !callsTool(data?.message)) turn.answer = text
         return undefined
       }
       case 'turn/end': {
         const turn = this.turns.get(sessionId)
         this.turns.delete(sessionId)
         if (turn === undefined) return undefined
+        const text = this.isSilent(turn.text) ? turn.answer ?? turn.text : turn.text
+        const error = errorOf(event.data)
         return {
-          kind: 'turn-end', sessionId, bindings: turn.bindings, reminder: turn.reminder, followUp: turn.followUp, text: turn.text, sent: turn.sent,
+          kind: 'turn-end', sessionId, bindings: turn.bindings, reminder: turn.reminder, followUp: turn.followUp, text, sent: turn.sent,
+          ...(error === undefined ? {} : { error }),
           ...(turn.route === undefined ? {} : { route: turn.route }),
         }
       }
