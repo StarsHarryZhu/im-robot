@@ -35,7 +35,8 @@ describe('the pieces of an upload', () => {
 
   it('posts to the configured CDN or an https Tencent host only', () => {
     const cdn = 'https://novac2c.cdn.weixin.qq.com/c2c'
-    expect(uploadUrlOf({ upload_param: 'p q', upload_full_url: 'https://up.weixin.qq.com/x' }, cdn, 'k1'))
+    expect(uploadUrlOf({ upload_param: 'p q', upload_full_url: 'https://up.weixin.qq.com/x' }, cdn, 'k1')).toBe('https://up.weixin.qq.com/x')
+    expect(uploadUrlOf({ upload_param: 'p q', upload_full_url: 'https://evil.example/x' }, cdn, 'k1'))
       .toBe(`${cdn}/upload?encrypted_query_param=p%20q&filekey=k1`)
     expect(uploadUrlOf({ upload_full_url: 'https://up.weixin.qq.com/x?a=1' }, cdn, 'k1')).toBe('https://up.weixin.qq.com/x?a=1')
     expect(() => uploadUrlOf({ upload_full_url: 'https://qq.com.evil.example/x' }, cdn, 'k1')).toThrow(/off the WeChat CDN/u)
@@ -106,6 +107,17 @@ describe('sending files', () => {
     expect(video.video_item.video_size).toBe(server.uploads[2]!.bytes.length)
     expect(server.to('sendmessage').every(call => call.body.msg.context_token === 'ctx-1')).toBe(true)
     await until(() => stored()?.outbox.length === 0, 3000, 'outbox emptied')
+  })
+
+  it('uses the signed full URL for pictures and documents when the reconstructed URL returns HTTP 500', async () => {
+    server.state.signedUpload = true
+    service.send('mom', '', { files: [file('photo.png', PNG), file('report.pdf', PDF)] })
+    await until(() => server.items().length === 2 && stored()?.outbox.length === 0, 3000, 'both files')
+    expect(server.to('getuploadurl')).toHaveLength(2)
+    expect(server.uploads.map(upload => upload.param)).toEqual(['up-+1', 'up-+2'])
+    expect(server.items()[0].image_item.media.encrypt_query_param).toBe('down-up-+1')
+    expect(server.items()[1].file_item.media.encrypt_query_param).toBe('down-up-+2')
+    expect(stored()?.lastSendFailure).toBeUndefined()
   })
 
   it('sends files without text, and other videos as files', async () => {

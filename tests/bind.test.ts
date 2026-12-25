@@ -71,37 +71,25 @@ describe('reading a session\'s preset across host versions', () => {
     await server.close()
   })
 
-  it('asks the registry first when it has presetForSession, and never touches the deprecated projection', async () => {
+  it('reads the preset from the registry', async () => {
     await service.bind('mom', { sessionId: 's-home' })
     expect(service.status('mom').sessionId).toBe('s-home')
-    expect(host.projectionReads).toEqual([])
-  })
-
-  it('reads the agentPreset projection on a host like 0.2.1-rc.5, whose registry lacks the method', async () => {
-    host.control.presetApi = 'projection'
-    await service.bind('mom', { sessionId: 's-home' })
-    expect(service.status('mom').sessionId).toBe('s-home')
-    expect(host.projectionReads).toEqual(['agentPreset'])
     expect((await service.diagnose('mom')).checks.find(check => check.label === '绑定的会话')).toEqual({ label: '绑定的会话', ok: true })
   })
 
-  it('still refuses the wrong preset there, and a session with none', async () => {
-    host.control.presetApi = 'projection'
+  it('refuses the wrong preset, and a session with none', async () => {
     await expect(service.bind('mom', { sessionId: 's-std' })).rejects.toThrow(/「standard」.*dsh-assisstant/u)
     await expect(service.bind('mom', { sessionId: 's-none' })).rejects.toThrow(/未设置/u)
     expect(service.status('mom').sessionId).toBeUndefined()
   })
 
-  for (const presetApi of ['registry', 'projection'] as const) {
-    it(`treats a failed ${presetApi} read as no preset, not as a TypeError`, async () => {
-      host.control.presetApi = presetApi
-      host.control.failPresetRead = true
-      await expect(service.bind('mom', { sessionId: 's-home' })).rejects.toThrow(/未设置/u)
-      expect(host.warnings.some(message => message.includes('could not read the preset of session s-home'))).toBe(true)
-    })
-  }
+  it('treats a failed read as no preset, not as a TypeError', async () => {
+    host.control.failPresetRead = true
+    await expect(service.bind('mom', { sessionId: 's-home' })).rejects.toThrow(/未设置/u)
+    expect(host.warnings.some(message => message.includes('could not read the preset of session s-home'))).toBe(true)
+  })
 
-  it('says so when the host has neither way to read a preset', async () => {
+  it('says so when the host has no preset registry', async () => {
     host.control.presetApi = 'none'
     await expect(service.bind('mom', { sessionId: 's-home' })).rejects.toThrow(/无法确认会话的类型/u)
   })

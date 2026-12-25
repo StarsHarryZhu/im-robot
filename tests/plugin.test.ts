@@ -82,7 +82,7 @@ describe('the plugin under real cordis', () => {
     expect(root.get('imRobot')).toBeUndefined()
   })
 
-  it('binds on a host shaped like 0.2.1-rc.5, and a bad session event stays inside the plugin', async () => {
+  it('binds through a real registry service, and a bad session event stays inside the plugin', async () => {
     new BindingStore(defaultDataDirectory()).write({
       version: 1, bindingId: 'mom', channel: 'wechat', user: 'own***56@im.wechat', lastInputFromChat: true,
       channelState: { ilinkUserId: 'owner123456@im.wechat' }, outbox: [], boundAt: 1, options: { sendMode: 'queue', commands: true },
@@ -92,12 +92,9 @@ describe('the plugin under real cordis', () => {
     // Real services, so the registry is reached through cordis' tracing proxy as it is on the real host.
     class Registry extends Service {
       constructor(ctx: Context) { super(ctx, 'agentPresets' as never) }
-    }
-    class Projections extends Service {
-      constructor(ctx: Context) { super(ctx, 'sessionProjections' as never) }
-      stateOf(session: { id: string }, key: string): string | null | undefined {
-        reads.push(key)
-        return key === 'agentPreset' ? presets[session.id] ?? null : undefined
+      presetForSession(session: { id: string }): string | null {
+        reads.push(session.id)
+        return presets[session.id] ?? null
       }
     }
     const fakes = services({})
@@ -105,8 +102,7 @@ describe('the plugin under real cordis', () => {
     root.provide('credentials', fakes.credentials)
     root.provide('sessionController', fakes.sessionController)
     root.plugin(Registry)
-    root.plugin(Projections)
-    await until(() => root.get('agentPresets' as never) !== undefined && root.get('sessionProjections' as never) !== undefined, 2000, 'the host services')
+    await until(() => root.get('agentPresets' as never) !== undefined, 2000, 'the host services')
     const fiber = root.plugin(plugin, { presets: ['dsh-assisstant'] })
     let service: ImRobotService | undefined
     root.inject(['imRobot'], (ctx) => { service = (ctx as unknown as { imRobot: ImRobotService }).imRobot })
@@ -116,7 +112,7 @@ describe('the plugin under real cordis', () => {
     await expect(service!.bind('mom', { sessionId: 's-std' })).rejects.toThrow(/「standard」/u)
     await service!.bind('mom', { sessionId: 's-home' })
     expect(service!.status('mom').sessionId).toBe('s-home')
-    expect(reads).toEqual(['agentPreset', 'agentPreset'])
+    expect(reads).toEqual(['s-std', 's-home'])
 
     const bad = { get type(): string { throw new Error('a malformed event') } }
     expect(() => root.emit('session/event' as never, { id: 's-home' } as never, bad as never)).not.toThrow()

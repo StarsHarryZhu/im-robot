@@ -49,7 +49,7 @@
 import type { ChannelAdapter } from './channels/adapter.ts';
 import type { BindingStore } from './store.ts';
 import type { TurnRoute } from './turns.ts';
-import type { AgentPresetsLike, AttachmentsLike, BindingOptions, BindingStatus, Channel, CommandsLike, CredentialsLike, Diagnosis, FileUploadsLike, ImRobotOptions, ImRobotService, LoggerLike, LoginState, SessionControllerLike, SessionEventLike, SessionProjectionsLike } from './types.ts';
+import type { AgentPresetsLike, AttachmentsLike, BindingOptions, BindingStatus, Channel, CommandsLike, CredentialsLike, Diagnosis, FileUploadsLike, ImRobotOptions, ImRobotService, LoggerLike, LoginState, SessionControllerLike, SessionEventLike } from './types.ts';
 /** Default longest reply segment, in characters: one short chat message. */
 export declare const DEFAULT_REPLY_MAX_CHARS = 100;
 /** An outbox entry older than this is dropped instead of sent. */
@@ -77,8 +77,6 @@ export interface ServiceHost {
     emitInbound: (sessionId: string, channel: Channel) => Promise<void>;
     /** `ctx.commands` when the host has it. */
     commands?: () => CommandsLike | undefined;
-    /** `ctx.sessionProjections` when the host has it. */
-    sessionProjections?: () => SessionProjectionsLike | undefined;
     /** `ctx.attachments` when the host has it: images then go into the prompt itself. */
     attachments?: () => AttachmentsLike | undefined;
     /** `ctx.fileUploads` when the host has it: files then go into the prompt by receipt. */
@@ -153,9 +151,6 @@ export declare class ImRobot implements ImRobotService {
     private sessionProblem;
     /**
      * A session's preset, or undefined when it has none or it cannot be read.
-     * `agentPresets.presetForSession` only exists from dsh 0.2.2-alpha.2. Older
-     * hosts such as 0.2.1-rc.5 read the projection instead, which newer hosts
-     * deprecate with a warning, so the registry goes first.
      */
     private presetOf;
     /** A runtime for a stored binding, not yet receiving. */

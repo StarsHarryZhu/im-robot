@@ -61,7 +61,7 @@ import type { TurnRoute, TurnSignal } from './turns.ts'
 import type {
   AgentPresetsLike, AttachmentsLike, BindingOptions, BindingStatus, Channel, CommandsLike, CredentialsLike, Diagnosis, DiagnosisCheck,
   FileUploadsLike, ImRobotOptions, ImRobotService, LoggerLike, LoginState, PromptPart, SessionControllerLike, SessionEventLike,
-  SessionLike, SessionProjectionsLike,
+  SessionLike,
 } from './types.ts'
 
 /** Default longest reply segment, in characters: one short chat message. */
@@ -178,8 +178,6 @@ export interface ServiceHost {
   emitInbound: (sessionId: string, channel: Channel) => Promise<void>
   /** `ctx.commands` when the host has it. */
   commands?: () => CommandsLike | undefined
-  /** `ctx.sessionProjections` when the host has it. */
-  sessionProjections?: () => SessionProjectionsLike | undefined
   /** `ctx.attachments` when the host has it: images then go into the prompt itself. */
   attachments?: () => AttachmentsLike | undefined
   /** `ctx.fileUploads` when the host has it: files then go into the prompt by receipt. */
@@ -608,7 +606,7 @@ export class ImRobot implements ImRobotService {
   private async sessionProblem(sessionId: string, mustExist: boolean): Promise<string | undefined> {
     const presets = this.options.presets
     if (presets.length === 0 && !mustExist) return undefined
-    if (presets.length > 0 && this.host.agentPresets() === undefined && this.host.sessionProjections?.() === undefined) {
+    if (presets.length > 0 && this.host.agentPresets() === undefined) {
       return '宿主没有 agentPresets 服务，无法确认会话的类型，不能绑定。'
     }
     const resolved = await this.host.sessionController.resolveAgent(sessionId)
@@ -623,16 +621,10 @@ export class ImRobot implements ImRobotService {
 
   /**
    * A session's preset, or undefined when it has none or it cannot be read.
-   * `agentPresets.presetForSession` only exists from dsh 0.2.2-alpha.2. Older
-   * hosts such as 0.2.1-rc.5 read the projection instead, which newer hosts
-   * deprecate with a warning, so the registry goes first.
    */
   private presetOf(session: SessionLike): string | undefined {
     try {
-      const registry = this.host.agentPresets()
-      const preset: unknown = typeof registry?.presetForSession === 'function'
-        ? registry.presetForSession(session)
-        : this.host.sessionProjections?.()?.stateOf(session, 'agentPreset')
+      const preset: unknown = this.host.agentPresets()?.presetForSession(session)
       return typeof preset === 'string' ? preset : undefined
     } catch (error) {
       this.host.logger.warn(`im-robot: could not read the preset of session ${session.id}: ${String(error)}`)

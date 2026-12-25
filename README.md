@@ -1,6 +1,6 @@
 # im-robot（IM 机器人）
 
-DeepSeek Harness 插件，纯宿主端：把一个微信账号接到你指定的会话上。支持 DSH 0.2.1-rc.5 及以上（低于 0.3）。
+DeepSeek Harness 插件，纯宿主端：把一个微信账号接到你指定的会话上。支持 DSH 0.3.0（`>=0.3.0-rc.1 <0.3.1`）。
 
 - 扫码者本人发来的文字、语音（用 iLink 附带的转写）、图片、文件、视频和引用的内容，会交给绑定的会话。文件存在这个绑定的媒体文件夹里，消息里写明路径。宿主支持时，图片直接放进消息（对话里能看到，模型也直接看到），其他 20 MB 以内的文件先上传给这个会话，在对话里显示成文件卡片；宿主不支持或会话拒收（比如模型不能看图）时，只发文字。
 - 由微信消息触发的那一轮结束后，把这一轮最终的回答去掉 Markdown，按每条 100 字切成几条短消息，以纯文字发回微信。
@@ -62,7 +62,7 @@ interface BindingStatus {
 中途结束时给 `{ status: 'expired' | 'failed', reason }`，`reason` 是给用户看的中文白话。同一个 `bindingId` 再次调用 `login` 会取消上一次。
 
 - `bindingId`：1–64 个字母、数字、`_` 或 `-`，以字母或数字开头。总包用用户的 id。只差大小写的两个 id 在 macOS 上会共用一个状态文件，请统一用小写。
-- `bind`：要先登录过。配置了 `presets` 时，会话的 preset 不在列表里就抛错。新版宿主用 `agentPresets.presetForSession` 读 preset，0.2.1-rc.5 这样没有该方法的宿主读 `sessionProjections.stateOf(session, 'agentPreset')`；读不到按没有 preset 处理。
+- `bind`：要先登录过。配置了 `presets` 时，会话的 preset 不在列表里就抛错。preset 用 `agentPresets.presetForSession` 读；读不到按没有 preset 处理。
 - `unbind`：停止收消息，删掉凭据和状态文件。
 - `status`：`connected` 表示正在正常收消息；`lastError` 是最近一个还没解决的问题，用中文白话写，例如「微信登录已失效，请重新绑定」「连不上微信服务器，正在自动重连」「回复没能发到微信，会自动重试」「微信暂时不让助理先发消息（多半是超过一天没在微信里说话），在微信里回一句，没发出去的就会补发」。问题解决后会清掉。`windowClosesAt` 是微信不再收 bot 消息的时间：用户最后一条微信消息之后 24 小时，用户还没发过消息时没有。
 - `setOptions({ enabled: false })`：停掉所有连接，设回 `true` 再接上。全局和绑定的开关都开着，绑定才算开，所以这里设回 `true` 不会接上绑定自己关掉的那些。`replyMaxChars` 立即生效，只影响没有设过自己上限的绑定。

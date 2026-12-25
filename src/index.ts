@@ -32,7 +32,7 @@ import { DEFAULT_REPLY_MAX_CHARS, ImRobot } from './service.ts'
 import { BindingStore, MIN_REPLY_MAX_CHARS, defaultDataDirectory } from './store.ts'
 import type {
   AgentPresetsLike, AttachmentsLike, BindingStatus, Channel, CommandsLike, CredentialsLike, FileUploadsLike, ImRobotService,
-  SessionControllerLike, SessionEventLike, SessionLike, SessionProjectionsLike,
+  SessionControllerLike, SessionEventLike, SessionLike,
 } from './types.ts'
 
 export type {
@@ -73,7 +73,6 @@ interface HostContext {
   readonly logger: { info(message: string): void; warn(message: string): void }
   get(name: 'agentPresets'): AgentPresetsLike | undefined
   get(name: 'commands'): CommandsLike | undefined
-  get(name: 'sessionProjections'): SessionProjectionsLike | undefined
   get(name: 'attachments'): AttachmentsLike | undefined
   get(name: 'fileUploads'): FileUploadsLike | undefined
   provide(name: 'imRobot', value: ImRobotService): () => void
@@ -100,7 +99,6 @@ export function apply(ctx: Context, config: Config): void {
     emitStatus: (bindingId, state) => host.emit('im-robot/status', bindingId, state),
     emitInbound: (sessionId, channel) => host.parallel('im-robot/inbound', sessionId, channel),
     commands: () => host.get('commands'),
-    sessionProjections: () => host.get('sessionProjections'),
     attachments: () => host.get('attachments'),
     fileUploads: () => host.get('fileUploads'),
   }, {

@@ -240,12 +240,7 @@ export interface CommandsLike {
   execute(agent: AgentLike, line: string, attachments: readonly never[], signal: AbortSignal): Promise<CommandExecutionLike | undefined>
 }
 
-/** `ctx.agentPresets`, the one method used here, which hosts before dsh 0.2.2-alpha.2 do not have. */
+/** `ctx.agentPresets`, the one method used here. */
 export interface AgentPresetsLike {
-  presetForSession?(session: SessionLike): string | null | undefined
-}
-
-/** `ctx.sessionProjections`, the one method used here: how a host without `presetForSession` reads a session's preset. */
-export interface SessionProjectionsLike {
-  stateOf(session: SessionLike, key: string): unknown
+  presetForSession(session: SessionLike): string | null | undefined
 }

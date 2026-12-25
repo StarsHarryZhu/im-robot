@@ -17,12 +17,13 @@
  * 0.10.3, `src/media.js` (`uploadMedia`, `mediaTypeFor`, `buildMediaItem`) (MIT
  * License, Copyright (c) 2026 dsh-weixin contributors): the upload type follows
  * the file's extension, so an image registers as an image (as a file, the
- * picture shows as expired); the CDN URL is built from `upload_param` when the
- * server gives one; the item's `aes_key` is base64 of the key's hex text (base64
+ * picture shows as expired); the item's `aes_key` is base64 of the key's hex text (base64
  * of the raw key shows grey boxes); `upload_param` stands in when the CDN gives
  * no `x-encrypted-param`. Full license texts are in THIRD_PARTY_NOTICES.md.
- * Changes: one module; a full upload URL from the server is used only on an
- * https Tencent host or the configured CDN; video items only for the formats
+ * Changes: one module. As in Tencent's cdn-upload.ts, prefer the complete
+ * upload URL, including its signed query, over a URL built from upload_param.
+ * Accept only an https Tencent host or the configured CDN, without redirects.
+ * Only use video items for the formats
  * WeChat plays (MP4 and QuickTime), other videos go as files; a file is checked
  * (a regular, non-empty file within the limit) before anything is asked of the
  * server, and fails with {@link UnsendableFileError}; one try per call, since the
@@ -47,8 +48,8 @@ export declare function sendKindOf(path: string): SendKind;
  */
 export declare function encrypt(plaintext: Buffer, key: Buffer): Buffer;
 /**
- * Where to post the encrypted bytes: built from `upload_param` on the
- * configured CDN when the server gives one, else its full URL on a trusted host.
+ * Use the trusted server URL as supplied. The configured CDN and upload_param
+ * support older responses and slots without a trusted full URL.
  * @returns the URL.
  * @throws when the server gave neither, or only an untrusted full URL.
  */

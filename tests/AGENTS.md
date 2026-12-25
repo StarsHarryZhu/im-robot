@@ -25,12 +25,12 @@ The vitest specs. Most drive the real service and the real WeChat adapter agains
 - `reply.test.ts` — Markdown stripping, splitting by sentence and clause marks in several scripts, numbers and links left whole, character counting, and `<keep>` blocks.
 - `store.test.ts` — binding ids, credential names, the data directory, and state files, including defaults for older files.
 - `turns.test.ts` — binding request ids, the turn tracker with follow-up sources, and WeChat helpers.
-- `plugin.test.ts` — the entry and its exports under real cordis, including real services shaped like host 0.2.1-rc.5.
+- `plugin.test.ts` — the entry and its exports under real cordis, including a real preset registry service.
 - `manifest.test.ts` — identity, peers, bundle row, locale titles, built files, and provenance.
 - `agents-md.test.ts` — every folder carries a four-section English AGENTS.md whose Contents list is true.
 
 ## 4. Progress
 
 - Done: all specs pass.
-- Open: the real host and the real iLink service are not exercised; the 0.2.1-rc.5 shapes come from reading its package source.
+- Open: the real host and the real iLink service are not exercised.
 - Goal later: nothing planned.

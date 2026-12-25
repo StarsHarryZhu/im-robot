@@ -89,6 +89,8 @@ export async function fakeIlink() {
     slots: 0,
     /** How getuploadurl answers: a slot, a slot with only an off-CDN full URL, or HTTP 500. */
     uploadUrl: 'ok' as 'ok' | 'foreign' | 'error',
+    /** When both fields exist, only the full URL has the signed query the CDN accepts. */
+    signedUpload: false,
     /** CDN uploads that answer HTTP 500 before one succeeds. */
     failUploads: 0,
     /** Whether the CDN leaves out `x-encrypted-param`. */
@@ -159,8 +161,13 @@ export async function fakeIlink() {
             if (state.uploadUrl === 'error') return reply(500, { error: 'down' })
             state.slots += 1
             if (state.uploadUrl === 'foreign') return reply(200, { ret: 0, upload_full_url: 'https://evil.example/upload' })
+            if (state.signedUpload) return reply(200, {
+              ret: 0, upload_param: 'legacy',
+              upload_full_url: `http://127.0.0.1:${port}/c2c/upload?encrypted_query_param=up-%2B${state.slots}&filekey=${body.filekey}&signature=only%2Bhere`,
+            })
             return reply(200, { ret: 0, upload_param: `up-${state.slots}` })
           case 'c2c/upload': {
+            if (state.signedUpload && url.searchParams.get('signature') !== 'only+here') return reply(500, {})
             if (state.failUploads > 0) {
               state.failUploads -= 1
               return reply(500, { error: 'cdn down' })
@@ -237,9 +244,8 @@ export type FakeCommand = (rawInput: string) => CommandExecutionLike['result']
  * A fake host: in-memory credentials, a recording session controller, presets
  * per session, and a command registry whose commands a spec puts in
  * `control.commands` (`control.noRegistry` hides the registry). Presets read
- * like the current host by default, through `agentPresets.presetForSession`;
- * `control.presetApi` switches to a host like 0.2.1-rc.5, whose registry lacks
- * that method and which reads the `agentPreset` projection, or to neither.
+ * through `agentPresets.presetForSession`; `control.presetApi` set to `none`
+ * takes the registry away.
  */
 export function fakeHost(presets: Record<string, string | null> = {}) {
   const secrets = new Map<string, string>()
@@ -254,14 +260,13 @@ export function fakeHost(presets: Record<string, string | null> = {}) {
     failPrompt: false,
     commands: {} as Record<string, FakeCommand>,
     noRegistry: false,
-    presetApi: 'registry' as 'registry' | 'projection' | 'none',
+    presetApi: 'registry' as 'registry' | 'none',
     failPresetRead: false,
     /** Offer `attachments` and `fileUploads`, as hosts since 0.2.2 do. */
     attachments: false,
     /** Refuse a prompt carrying anything but text, as for a model without image input. */
     refuseAttachments: false,
   }
-  const projectionReads: string[] = []
   const readPreset = (session: { id: string }): string | null => {
     if (control.failPresetRead) throw new Error('preset read failed')
     return presets[session.id] ?? null
@@ -285,14 +290,8 @@ export function fakeHost(presets: Record<string, string | null> = {}) {
     },
     agentPresets: () => {
       if (control.presetApi === 'none') return undefined
-      return control.presetApi === 'registry' ? { presetForSession: readPreset } : {}
+      return { presetForSession: readPreset }
     },
-    sessionProjections: () => (control.presetApi === 'none' ? undefined : {
-      stateOf: (session, key) => {
-        projectionReads.push(key)
-        return key === 'agentPreset' ? readPreset(session) : undefined
-      },
-    }),
     attachments: () => (control.attachments ? {
       imageLimits: { maxImageBytes: 1024, maxImagesPerMessage: 2, maxMessageImageBytes: 4096, mediaTypes: ['image/png', 'image/jpeg', 'image/gif', 'image/webp'] },
     } : undefined),
@@ -324,7 +323,7 @@ export function fakeHost(presets: Record<string, string | null> = {}) {
       },
     }),
   }
-  return { host, secrets, prompts, uploads, order, warnings, statuses, control, commandRuns, presets, projectionReads }
+  return { host, secrets, prompts, uploads, order, warnings, statuses, control, commandRuns, presets }
 }
 
 export type FakeHost = ReturnType<typeof fakeHost>
