@@ -14,7 +14,7 @@ function files(folder: string): string[] {
 }
 
 describe('package identity', () => {
-  it('is im-robot 1.0.2, MIT, ESM, for DeepSeek Harness 0.3.0 and 0.3.1', () => {
+  it('is im-robot 1.0.2, MIT, ESM, for DeepSeek Harness 0.3.0', () => {
     expect(manifest.name).toBe('@starsharryzhu/im-robot')
     expect(manifest.version).toBe('1.0.2')
     expect(manifest.license).toBe('MIT')
