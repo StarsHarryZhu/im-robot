@@ -14,17 +14,21 @@ function files(folder: string): string[] {
 }
 
 describe('package identity', () => {
-  it('is im-robot 1.0.2, MIT, ESM, for DeepSeek Harness 0.3.0', () => {
+  it('is im-robot 1.0.2, MIT, ESM, for DeepSeek Harness 0.4.0 including prereleases', () => {
     expect(manifest.name).toBe('@starsharryzhu/im-robot')
     expect(manifest.version).toBe('1.0.2')
     expect(manifest.license).toBe('MIT')
     expect(manifest.type).toBe('module')
-    expect(manifest.engines.dsh).toBe('>=0.3.0-rc.1 <0.3.1-0')
+    expect(manifest.engines.dsh).toBe('>=0.4.0-0 <0.4.1-0')
+    expect(read('README.md')).toContain(manifest.engines.dsh)
   })
 
   it('peers on cordis, schemastery, and dsh-credentials, with no runtime dependency', () => {
     expect(Object.keys(manifest.peerDependencies).sort()).toEqual(['@deepseek-ai/cordis', '@deepseek-ai/dsh-credentials', '@deepseek-ai/schemastery'])
     expect(manifest.peerDependencies['@deepseek-ai/dsh-credentials']).toBe(manifest.engines.dsh)
+    expect(manifest.devDependencies['@deepseek-ai/dsh-credentials']).toBe(manifest.engines.dsh)
+    expect(manifest.devDependencies['@deepseek-ai/cordis']).toBe(manifest.peerDependencies['@deepseek-ai/cordis'])
+    expect(manifest.devDependencies['@deepseek-ai/schemastery']).toBe(manifest.peerDependencies['@deepseek-ai/schemastery'])
     expect(manifest.dependencies).toEqual({})
   })
 

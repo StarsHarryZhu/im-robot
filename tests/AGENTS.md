@@ -13,7 +13,7 @@ The vitest specs. Most drive the real service and the real WeChat adapter agains
 
 ## 3. Contents
 
-- `helpers.ts` — temporary directories, the fake iLink server (hold time, failures, getconfig answers, upload slots, a CDN that serves downloads and keeps uploads), the fake host with its command registry and its way of reading presets (current host, a host like 0.2.1-rc.5, or neither), and login, bind, and turn helpers.
+- `helpers.ts` — temporary directories, the fake iLink server (hold time, failures, getconfig answers, upload slots, a CDN that serves downloads and keeps uploads), the fake host with its command registry and its way of reading presets through `agentPresets.presetForSession`, and login, bind, and turn helpers.
 - `login.test.ts` — the login sequence, expiry, failures, aborts, credentials and the state file, and `unbind`.
 - `bind.test.ts` — preset checks, binding, refusals, and reading a preset across host versions.
 - `reliability.test.ts` — exponential reconnect, the expired-login status, status change events, the outbox (persistence, context tokens, retry after a poll or a restart, the 24-hour and failure limits), and failures staying inside the plugin.
